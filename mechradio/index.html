@@ -464,7 +464,7 @@ const STY = {}; STYLES.forEach(([k, label, name]) => { STY[k] = { label, name };
 
 /* ---- where the page runs. null: as a Claude artifact, songs are stored with the page.
         An object: hosted on the web, songs come from a music folder beside it. ---- */
-const SITE = {"music": "../radio/", "manifest": "tracks.json", "api": "https://api.github.com/repos/auxt/mechtrophic/contents/radio", "home": "../"};
+const SITE = {"music": "../radio/", "extra": "music/", "manifest": "tracks.json", "api": "https://api.github.com/repos/auxt/mechtrophic/contents/radio", "home": "../"};
 
 /* ---- two placeholder loops shipped with the page, shown only while the library is empty ---- */
 const DEMO = [];
@@ -571,7 +571,7 @@ function renderStatus() {
   let led = 'warn', text = SITE ? 'Tuning in…' : 'Connecting to your library…';
   if (flashText) { led = 'off'; text = flashText; }
   else if (SITE) {
-    if (libState === 'ready') { led = 'on'; text = 'On air · songs from the game'; }
+    if (libState === 'ready') { led = 'on'; text = 'On air'; }
     else if (libState === 'unreachable') text = 'Song list unavailable';
     else if (libState === 'offline') { led = 'off'; text = 'Can’t load the song list'; }
   }
@@ -952,7 +952,7 @@ function fromSite(m, i) {
   if (!m || typeof m.k !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.\- ]{0,120}$/.test(m.k)) return null;
   const id = 'site:' + m.k, bytes = cleanNum(m.bytes);
   return {
-    id, kind: 'site', k: m.k, src: SITE.music + encodeURIComponent(m.k) + '.mp3', title: cleanStr(m.title, 160) || m.k, artist: cleanStr(m.artist, 120), style: STY[m.style] ? m.style : '', wrap: 'mp3',
+    id, kind: 'site', k: m.k, own: m.dir === 'music', src: (m.dir === 'music' ? SITE.extra : SITE.music) + encodeURIComponent(m.k) + '.mp3', title: cleanStr(m.title, 160) || m.k, artist: cleanStr(m.artist, 120), style: STY[m.style] ? m.style : '', wrap: 'mp3',
     bytes, kbps: Math.round(cleanNum(m.kbps)), hz: cleanNum(m.hz), ch: cleanNum(m.ch), dur: cleanNum(m.dur) || cleanNum(durSeen[m.k + ':' + bytes]), peaks: cleanPeaks(m.peaks), hot: hotSet.has(id), added: i + 1
   };
 }
@@ -998,7 +998,7 @@ async function discover() {
   const names = new Set(list.map(key)), have = new Set(site.map((t) => t.k));
   let changed = false;
   list.forEach((f) => { const k = key(f); if (have.has(k)) return; const t = fromSite({ k, title: prettyName(k), bytes: f.size }, site.length); if (t) { site.push(t); changed = true; } });
-  const kept = site.filter((t) => names.has(t.k));
+  const kept = site.filter((t) => t.own || names.has(t.k));
   if (kept.length !== site.length) { site = kept; changed = true; }
   if (changed) renderAll();
 }
