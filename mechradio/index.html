@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MechRadio</title>
+<meta name="claude:search" content="MechRadio is a music player styled like a late-1990s file-sharing client. It plays the songs of the Mechtrophic in-game radio and your own MP3s, sorted by the radio styles Iron, Brutal and Aeterna, with a Hot List and a green phosphor tuner display with a waveform. Grey beveled window with tabs for Library, Hot List and Transfer. Also: retro MP3 jukebox, game soundtrack radio.">
+<meta name="description" content="MechRadio, the radio of Mechtrophic, as a late-90s style music player.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%231d2f73'/%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M3 6h10l1 3-2 5H4L2 9zM4.5 8.4v1.9h7V8.4zM11 1.5h1V6h-1z'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* MechRadio: a late-90s file-sharing client salvaged onto a mech cockpit terminal.
+     Layout: one window = title bar, tabs, list pane, tuner (phosphor LCD + transport), status bar.
+     Quiet beveled chrome everywhere; the LCD is the one loud thing. Single theme by choice. */
+  --face:#c9c6bd; --face-hi:#fbfaf4; --face-mid:#e3e0d7; --face-lo:#8d897d; --edge:#1c1b17;
+  --field:#fdfcf6; --ink:#16150f; --mute:#5e5b52; --sel:#1d2f73; --sel-ink:#ffffff;
+  --lcd-bg:#04120b; --lcd:#73ffac; --lcd-dim:#2f8a59; --alert:#c8201c; --note:#fff8c9;
+  --ui:Tahoma,Verdana,"DejaVu Sans",Geneva,sans-serif; --lcd-font:"VT323","Courier New",monospace;
+  --up:inset -1px -1px 0 var(--edge),inset 1px 1px 0 var(--face-hi),inset -2px -2px 0 var(--face-lo),inset 2px 2px 0 var(--face-mid);
+  --down:inset -1px -1px 0 var(--face-hi),inset 1px 1px 0 var(--face-lo),inset -2px -2px 0 var(--face-mid),inset 2px 2px 0 var(--edge);
+  --down-thin:inset -1px -1px 0 var(--face-hi),inset 1px 1px 0 var(--face-lo);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:#1a1f22 repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px);color:var(--ink);font:13px/1.35 var(--ui);display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden;-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:1px dotted var(--ink);outline-offset:-4px}
+[hidden]{display:none!important}
+@media (min-width:720px){body{padding:24px}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M3 6h10l1 3-2 5H4L2 9zM4.5 8.4v1.9h7V8.4zM11 1.5h1V6h-1z"/><path d="M10.5.5h2v2h-2z"/><path d="M3.2 4.4a3.3 3.3 0 0 1 3-2.6M1.4 4.2A5.2 5.2 0 0 1 6 .4" fill="none" stroke="currentColor" stroke-width="1.1"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 16 16"><path d="M8 13.6 2.6 8.2A3.2 3.2 0 0 1 7.1 3.7l.9.9.9-.9a3.2 3.2 0 0 1 4.5 4.5z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><path d="M2 7h2.4v2.4H2zM6.8 7h2.4v2.4H6.8zM11.6 7H14v2.4h-2.4z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 16 16"><path d="M2 3h2.2v10H2zM14 3v10L5.5 8z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 16 16"><path d="M11.8 3H14v10h-2.2zM2 3v10l8.5-5z"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M4 2v12l9.5-6z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M3 3h4v10H3zM9 3h4v10H9z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 16 16"><path d="M3 3h10v10H3z"/></symbol>
+  <symbol id="i-shuffle" viewBox="0 0 16 16"><path d="M1 4h3l6 8h3.5M1 12h3l1.8-2.4M8.2 6.4 10 4h3.5M12 2l2 2-2 2M12 10l2 2-2 2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 16 16"><path d="M3 7.5V6a2 2 0 0 1 2-2h7.5M10.5 2l2 2-2 2M13 8.5V10a2 2 0 0 1-2 2H3.5M5.5 14l-2-2 2-2" fill="none" stroke="currentColor" stroke-width="1.5"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 16 16"><path d="M2 6h3l4-3v10l-4-3H2z"/><path d="M11 5.5a3.6 3.6 0 0 1 0 5M12.8 3.6a6.2 6.2 0 0 1 0 8.8" fill="none" stroke="currentColor" stroke-width="1.2"/></symbol>
+</svg>
+
+<style>
+.win{position:relative;width:100%;max-width:960px;height:100%;max-height:800px;min-height:0;background:var(--face);display:flex;flex-direction:column;padding:3px;box-shadow:var(--up),4px 4px 0 rgba(0,0,0,.55)}
+.titlebar{flex:none;display:flex;align-items:center;gap:7px;height:30px;padding:0 4px 0 7px;color:var(--tb-ink,#fff);background:linear-gradient(90deg,var(--tb-a,#0d1a52),var(--tb-b,#3d68cf));font-weight:700;letter-spacing:.02em}
+.titlebar svg{width:18px;height:18px;flex:none;fill:currentColor}
+.titlebar .name{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.titlebar .name span{font-weight:400;opacity:.9}
+.tb-btn{appearance:none;border:0;text-decoration:none;display:inline-flex;align-items:center;white-space:nowrap;background:var(--face);color:var(--ink);box-shadow:var(--up);height:22px;padding:0 9px;font-size:12px;cursor:pointer}
+.tb-btn:active{box-shadow:var(--down)}
+.win[data-f="iron"]{--tb-a:#222a35;--tb-b:#8799b0;--tb-ink:#fff}
+.win[data-f="brutal"]{--tb-a:#6a0909;--tb-b:#e6402e;--tb-ink:#fff}
+.win[data-f="aeterna"]{--tb-a:#120d05;--tb-b:#a8842f;--tb-ink:#fff3d2}
+</style>
+<main class="win" id="win" data-f="">
+  <header class="titlebar">
+    <svg aria-hidden="true"><use href="#i-logo"/></svg>
+    <h1 class="name" style="font-size:inherit;margin:0">MechRadio <span id="tbSong"></span></h1>
+    <a class="tb-btn" id="tbGame" href="../" hidden>Play the game</a>
+    <claude-share hidden><button class="tb-btn" type="button">Share</button></claude-share>
+  </header>
+
+<style>
+.tabs{flex:none;display:flex;align-items:flex-end;gap:2px;padding:7px 6px 0;position:relative;z-index:1}
+.tab{appearance:none;background:var(--face);border:2px solid;border-color:var(--face-hi) var(--edge) var(--face) var(--face-hi);border-bottom:0;border-radius:4px 4px 0 0;padding:4px 12px 5px;margin-top:2px;cursor:pointer;white-space:nowrap}
+.tab[aria-selected="true"]{font-weight:700;margin-top:0;padding-bottom:9px;margin-bottom:-2px}
+.tab b{font-weight:400;color:var(--alert)}
+.panes{flex:1;min-height:0;display:flex;flex-direction:column;margin:0 4px;padding:7px;border:2px solid;border-color:var(--face-hi) var(--edge) var(--edge) var(--face-hi)}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px}
+.toolbar{flex:none;display:flex;gap:6px;align-items:center}
+.btn{appearance:none;border:0;background:var(--face);color:var(--ink);padding:5px 11px;min-height:30px;cursor:pointer;box-shadow:var(--up);white-space:nowrap}
+.btn:active{box-shadow:var(--down);padding:6px 10px 4px 12px}
+.btn:disabled{color:var(--face-lo);text-shadow:1px 1px 0 var(--face-hi);cursor:default}
+.btn.main{font-weight:700}
+.field{appearance:none;border:0;border-radius:0;background:var(--field);color:var(--ink);padding:5px 8px;min-height:30px;min-width:0;box-shadow:var(--down);font-size:13px}
+.toolbar .field{flex:1}
+select.field{padding-right:22px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%2316150f'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center}
+.toolbar select.field{flex:0 0 auto}
+@media (max-width:619px){#bFind{display:none}}
+.note{flex:none;background:var(--note);border:1px solid var(--edge);padding:6px 9px;font-size:12px;line-height:1.45}
+@media (pointer:coarse){.field{font-size:16px}.btn{min-height:36px}.tab{padding:7px 12px 8px}.tab[aria-selected="true"]{padding-bottom:12px}}
+</style>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab" role="tab" id="tab-library" aria-selected="true" aria-controls="paneList" type="button">Library</button>
+    <button class="tab" role="tab" id="tab-hot" aria-selected="false" aria-controls="paneList" type="button">Hot List</button>
+    <button class="tab" role="tab" id="tab-transfer" aria-selected="false" aria-controls="paneXfer" type="button">Transfer <b id="xBadge"></b></button>
+  </nav>
+
+  <div class="panes">
+<style>
+.list{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--field);box-shadow:var(--down);padding:2px}
+.cols,.row{display:grid;grid-template-columns:32px minmax(0,1fr) 58px 80px 76px 92px 32px;align-items:center}
+.meta{display:contents}
+.cols{flex:none;background:var(--face)}
+.cols button,.cols i{appearance:none;border:0;background:var(--face);text-align:left;padding:4px 7px;height:24px;box-shadow:inset -1px -1px 0 var(--edge),inset 1px 1px 0 var(--face-hi);cursor:pointer;white-space:nowrap;overflow:hidden;font-style:normal}
+.cols i{cursor:default}
+.cols button[data-dir="1"]::after{content:" \25B2";font-size:9px}
+.cols button[data-dir="-1"]::after{content:" \25BC";font-size:9px}
+.rows{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;outline-offset:-2px}
+.row{min-height:28px;cursor:default;user-select:none;-webkit-user-select:none}
+.row .nm{padding:0 7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .num{padding:0 9px;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row.cur .nm{font-weight:700}
+.row.cur .nm::before{content:"\25BA\00A0"}
+.row.sel{background:var(--sel);color:var(--sel-ink)}
+.ib{appearance:none;border:0;background:none;width:100%;height:100%;min-height:28px;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:var(--face-lo)}
+.ib svg{width:14px;height:14px;fill:currentColor}
+.ib.hot[aria-pressed="true"]{color:var(--alert)}
+.row.sel .ib{color:#aab6ea}.row.sel .ib.hot[aria-pressed="true"]{color:#ff8f86}
+.ib.more{color:var(--mute)}
+.chip{display:inline-block;min-width:58px;text-align:center;font-size:11px;line-height:16px;padding:0 5px;border:1px solid var(--edge);letter-spacing:.05em;justify-self:start;margin-left:7px}
+.chip.f-iron{background:#56657a;color:#fff}.chip.f-brutal{background:#c8201c;color:#fff}
+.chip.f-aeterna{background:#17120a;color:#ecc86a}
+.chip.f-none{border-color:transparent;background:none;color:var(--mute)}.row.sel .chip.f-none{color:#cfd6f3}
+.chip.f-test{background:var(--note);color:var(--ink);border-style:dashed}
+.empty{padding:22px 14px;color:var(--mute);text-align:center;line-height:1.5}
+@media (max-width:619px){
+  .cols{grid-template-columns:38px minmax(0,1fr) auto}
+  .cols .meta{display:flex}.cols .c-kb,.cols .c-sz,.cols .c-end{display:none}
+  .row{grid-template-columns:38px minmax(0,1fr) 40px;grid-template-areas:"hot nm more" "hot meta more";min-height:48px;padding:4px 0;border-bottom:1px dotted #d9d5c8}
+  .row .hot{grid-area:hot}.row .more{grid-area:more}
+  .row .nm{grid-area:nm;font-size:14px}
+  .row .meta{grid-area:meta;display:flex;align-items:center;gap:9px;padding:0 7px;font-size:12px;color:var(--mute);min-width:0;overflow:hidden}
+  .row .num{padding:0}.row .chip{margin-left:0}
+  .row.sel .meta{color:#cfd6f3}
+  .ib svg{width:17px;height:17px}
+}
+</style>
+    <section class="pane" id="paneList" role="tabpanel" aria-labelledby="tab-library">
+      <div class="toolbar">
+        <button class="btn main" id="bAdd" type="button">Add songs…</button>
+        <input class="field" id="q" type="search" placeholder="Search" aria-label="Search your songs" autocomplete="off">
+        <select class="field" id="fStyle" aria-label="Radio style"></select>
+        <button class="btn" id="bFind" type="button">Find it!</button>
+        <input id="pick" type="file" accept=".mp3,.m4a,.mp4,audio/mpeg,audio/mp4" multiple hidden>
+      </div>
+      <div class="note" id="note" hidden></div>
+      <div class="list">
+        <div class="cols" id="cols">
+          <i></i>
+          <button type="button" data-k="name">Filename</button>
+          <span class="meta">
+            <button type="button" data-k="dur" class="c-len">Length</button>
+            <button type="button" data-k="kbps" class="c-kb">Bitrate</button>
+            <button type="button" data-k="bytes" class="c-sz">Size</button>
+            <button type="button" data-k="style" class="c-fac">Style</button>
+          </span>
+          <i class="c-end"></i>
+        </div>
+        <div class="rows" id="rows" tabindex="0" role="listbox" aria-label="Songs">
+          <div class="empty">Connecting to your library…</div>
+        </div>
+      </div>
+    </section>
+
+<style>
+.xlist{flex:1;min-height:0;overflow-y:auto;background:var(--field);box-shadow:var(--down);padding:2px}
+.xrow{display:grid;grid-template-columns:minmax(0,1fr) 170px 70px;gap:3px 12px;align-items:center;padding:6px 9px;border-bottom:1px dotted #d9d5c8}
+.xrow .xn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.xrow .xz{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.xrow .xs{grid-column:1/-1;font-size:12px;color:var(--mute)}
+.xrow.failed .xs{color:var(--alert)}
+.bar{height:16px;background:var(--face);box-shadow:var(--down-thin);padding:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:repeating-linear-gradient(90deg,var(--sel) 0 7px,transparent 7px 9px)}
+.bar.busy i{width:36%;animation:busy 1.2s steps(14) infinite}
+@keyframes busy{from{margin-left:-36%}to{margin-left:100%}}
+@media (max-width:619px){.xrow{grid-template-columns:minmax(0,1fr) 70px}.xrow .bar{grid-column:1/-1;grid-row:2}}
+</style>
+    <section class="pane" id="paneXfer" role="tabpanel" aria-labelledby="tab-transfer" hidden>
+      <div class="toolbar">
+        <button class="btn main" id="bAdd2" type="button">Add songs…</button>
+        <span style="flex:1"></span>
+        <button class="btn" id="bClear" type="button" disabled>Clear finished</button>
+      </div>
+      <div class="xlist" id="xlist">
+        <div class="empty">Nothing in transfer.</div>
+      </div>
+    </section>
+  </div>
+
+<style>
+.tuner{flex:none;margin:7px 4px 0;display:flex;flex-direction:column;gap:6px}
+.lcd{position:relative;background:var(--lcd-bg);color:var(--lcd);font-family:var(--lcd-font);padding:8px 11px 9px;box-shadow:var(--down);overflow:hidden;text-shadow:0 0 6px rgba(115,255,172,.5)}
+.lcd::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.3) 0 1px,transparent 1px 3px);pointer-events:none;z-index:3}
+.lcd::after{content:"";position:absolute;left:0;right:0;top:-40%;height:34%;background:linear-gradient(180deg,transparent,rgba(115,255,172,.08),transparent);animation:tracking 7s linear infinite;pointer-events:none;z-index:3}
+@keyframes tracking{to{top:120%}}
+.lcd-top{display:flex;justify-content:space-between;gap:12px;font-size:17px;line-height:1;letter-spacing:.06em;color:var(--lcd-dim);text-shadow:none;white-space:nowrap}
+.lcd-top .state{color:var(--lcd);overflow:hidden;text-overflow:ellipsis}
+.lcd-top .state.live::before{content:"";display:inline-block;width:8px;height:8px;margin-right:7px;background:#ff3b30;box-shadow:0 0 7px #ff3b30}
+.lcd-top .spec{flex:none}
+.lcd-main{display:flex;align-items:center;gap:14px;margin:3px 0 5px}
+.lcd-time{flex:none;font-size:50px;line-height:.86;letter-spacing:.02em;font-variant-numeric:tabular-nums;text-shadow:-1px 0 rgba(255,70,70,.5),1px 0 rgba(90,170,255,.5),0 0 9px rgba(115,255,172,.6)}
+.lcd-side{flex:1;min-width:0}
+.marq{overflow:hidden;white-space:nowrap;font-size:25px;line-height:1.05}
+.tape{display:inline-flex}
+.tape span{padding-right:56px}
+.marq.run .tape{animation:marq var(--marq-t,14s) linear infinite}
+@keyframes marq{to{transform:translateX(-50%)}}
+.lcd-sub{display:flex;justify-content:space-between;gap:10px;font-size:17px;line-height:1.1;color:var(--lcd-dim);text-shadow:none;white-space:nowrap}
+.lcd-sub span:first-child{overflow:hidden;text-overflow:ellipsis}
+#wave{display:block;width:100%;height:44px;cursor:pointer;touch-action:none}
+#wave:focus-visible{outline:1px dotted var(--lcd);outline-offset:2px}
+.deck{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.tbtn{appearance:none;border:0;background:var(--face);width:44px;height:36px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--up);position:relative;padding:0}
+.tbtn svg{width:17px;height:17px;fill:currentColor}
+.tbtn.play{width:60px}
+.tbtn:active{box-shadow:var(--down)}.tbtn:active svg{transform:translate(1px,1px)}
+.tbtn[aria-pressed="true"]{box-shadow:var(--down);background:repeating-conic-gradient(var(--face-hi) 0 25%,var(--face) 0 50%) 0 0/2px 2px}
+.tbtn[aria-pressed="true"]::after{content:"";position:absolute;right:5px;top:5px;width:5px;height:5px;background:#2fd16a;border:1px solid var(--edge)}
+.tbtn[data-one="1"]::before{content:"1";position:absolute;left:6px;bottom:3px;font-size:10px;font-weight:700}
+.deck .sp{width:8px}
+.vol{flex:1 1 130px;max-width:190px;display:flex;align-items:center;gap:7px;margin-left:auto;padding-left:8px}
+.vol svg{width:18px;height:18px;flex:none;fill:currentColor}
+.vol input{flex:1;min-width:0;appearance:none;-webkit-appearance:none;background:none;height:24px;margin:0}
+.vol input::-webkit-slider-runnable-track{height:4px;background:var(--face-lo);box-shadow:var(--down-thin)}
+.vol input::-moz-range-track{height:4px;background:var(--face-lo);box-shadow:var(--down-thin)}
+.vol input::-webkit-slider-thumb{-webkit-appearance:none;width:11px;height:21px;margin-top:-9px;background:var(--face);box-shadow:var(--up);border-radius:0}
+.vol input::-moz-range-thumb{width:11px;height:21px;background:var(--face);box-shadow:var(--up);border:0;border-radius:0}
+.statusbar{flex:none;display:flex;gap:3px;margin:7px 4px 2px;font-size:12px}
+.statusbar>div{box-shadow:var(--down-thin);padding:3px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.statusbar .s-main{flex:1;min-width:0}
+.led{display:inline-block;width:8px;height:8px;border:1px solid var(--edge);margin-right:7px;background:#7c786c}
+.led.on{background:#2fd16a}.led.warn{background:#e5a50a}.led.off{background:var(--alert)}
+@media (pointer:coarse){.vol{display:none}}
+@media (max-width:419px){.lcd-time{font-size:44px}.marq{font-size:22px}.lcd-top,.lcd-sub{font-size:15px}.tbtn{width:42px}.tbtn.play{width:56px}}
+@media (max-height:560px){#wave{height:30px}.lcd-time{font-size:38px}}
+</style>
+  <section class="tuner" aria-label="Player">
+    <div class="lcd">
+      <div class="lcd-top"><span class="state" id="lcdState">STOPPED</span><span class="spec" id="lcdSpec"></span></div>
+      <div class="lcd-main">
+        <div class="lcd-time" id="lcdTime">00:00</div>
+        <div class="lcd-side">
+          <div class="marq" id="marq"><div class="tape" id="tape"><span>NO SIGNAL</span></div></div>
+          <div class="lcd-sub"><span id="lcdSub">PICK A SONG</span><span id="lcdTotal"></span></div>
+        </div>
+      </div>
+      <canvas id="wave" role="slider" tabindex="0" aria-label="Position in song" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+    </div>
+    <div class="deck">
+      <button class="tbtn" id="bPrev" type="button" aria-label="Previous song"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button class="tbtn play" id="bPlay" type="button" aria-label="Play"><svg aria-hidden="true"><use id="playUse" href="#i-play"/></svg></button>
+      <button class="tbtn" id="bStop" type="button" aria-label="Stop"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
+      <button class="tbtn" id="bNext" type="button" aria-label="Next song"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      <span class="sp"></span>
+      <button class="tbtn" id="bShuf" type="button" aria-pressed="false" aria-label="Shuffle"><svg aria-hidden="true"><use href="#i-shuffle"/></svg></button>
+      <button class="tbtn" id="bRep" type="button" aria-pressed="false" aria-label="Repeat: off"><svg aria-hidden="true"><use href="#i-repeat"/></svg></button>
+      <label class="vol" id="volWrap"><svg aria-hidden="true"><use href="#i-vol"/></svg><input id="vol" type="range" min="0" max="100" value="100" aria-label="Volume"></label>
+    </div>
+  </section>
+
+  <footer class="statusbar">
+    <div class="s-main"><span class="led warn" id="led"></span><span id="sText">Connecting to your library…</span></div>
+    <div id="sCount">No songs yet</div>
+  </footer>
+
+<style>
+.drop{position:absolute;inset:3px;z-index:10;background:rgba(29,47,115,.9);color:#fff;border:3px dashed #fff;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:18px;font-weight:700;pointer-events:none}
+.modal{position:fixed;inset:0;z-index:20;background:rgba(10,12,14,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{width:100%;max-width:390px;max-height:100%;overflow:auto;background:var(--face);padding:3px;box-shadow:var(--up),4px 4px 0 rgba(0,0,0,.55)}
+.dlg .titlebar{height:26px}
+.dlg form{padding:12px;display:grid;gap:10px}
+.dlg label{display:grid;gap:3px;font-size:12px}
+.dlg .field{width:100%}
+.dlg .info{margin:0;font-size:12px;line-height:1.5;color:var(--mute);box-shadow:var(--down-thin);padding:6px 9px;overflow-wrap:anywhere}
+.dlg .actions{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.dlg .actions .ask{flex:1 1 100%;font-size:12px}
+.btn.danger{color:var(--alert)}
+</style>
+  <div class="drop" id="drop" hidden>Drop MP3 files to add them to MechRadio</div>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="dlgTitle">
+    <div class="titlebar"><span class="name" id="dlgTitle">Song properties</span></div>
+    <form id="pForm" novalidate>
+      <label>Title<input class="field" id="pTitle" type="text" maxlength="160" autocomplete="off"></label>
+      <label>Artist<input class="field" id="pArtist" type="text" maxlength="120" autocomplete="off"></label>
+      <label>Radio style<select class="field" id="pStyle"></select></label>
+      <p class="info" id="pInfo"></p>
+      <div class="actions" id="pActions">
+        <button class="btn danger" id="pRemove" type="button" style="margin-right:auto">Remove song…</button>
+        <button class="btn" id="pCancel" type="button">Cancel</button>
+        <button class="btn main" id="pSave" type="submit">Save</button>
+      </div>
+      <div class="actions" id="pConfirm" hidden>
+        <span class="ask">Remove this song from MechRadio for good? The stored file is deleted too.</span>
+        <button class="btn" id="pKeep" type="button">Keep it</button>
+        <button class="btn danger" id="pReally" type="button">Remove</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+/* ---- MP3 -> MP4 wrapper -------------------------------------------------
+   The page's file store takes MP4 but not MP3, so an added MP3 is put inside an
+   MP4 container without re-encoding: the MP3 frames are copied byte for byte
+   into the 'mdat' box and described by a normal audio track (mp4a + esds,
+   object type 0x6B = MPEG-1 audio, 0x69 = MPEG-2 audio).
+   The frames stay contiguous, so bytes [offset, offset+length) of the MP4 are
+   a plain MP3 stream again; the player uses that where a browser will not
+   play MP3-in-MP4 directly. */
+function mp3ToMp4(u8) {
+  const n = u8.length;
+  let p = 0;
+  // skip ID3v2 tag(s)
+  while (p + 10 <= n && u8[p] === 0x49 && u8[p + 1] === 0x44 && u8[p + 2] === 0x33) {
+    const sz = ((u8[p + 6] & 0x7f) << 21) | ((u8[p + 7] & 0x7f) << 14) | ((u8[p + 8] & 0x7f) << 7) | (u8[p + 9] & 0x7f);
+    p += 10 + sz + ((u8[p + 5] & 0x10) ? 10 : 0);
+  }
+  const BR1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320];
+  const BR2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160];
+  const SR = { 3: [44100, 48000, 32000], 2: [22050, 24000, 16000] };
+  function header(i) {
+    if (i < 0 || i + 4 > n || u8[i] !== 0xff || (u8[i + 1] & 0xe0) !== 0xe0) return null;
+    const ver = (u8[i + 1] >> 3) & 3, layer = (u8[i + 1] >> 1) & 3;
+    if ((ver !== 3 && ver !== 2) || layer !== 1) return null;   // MPEG-1/2 Layer III only
+    const bi = u8[i + 2] >> 4, si = (u8[i + 2] >> 2) & 3, pad = (u8[i + 2] >> 1) & 1;
+    if (bi === 0 || bi === 15 || si === 3) return null;
+    const kbps = (ver === 3 ? BR1 : BR2)[bi], hz = SR[ver][si];
+    return {
+      ver, kbps, hz, spf: ver === 3 ? 1152 : 576,
+      len: Math.floor((ver === 3 ? 144000 : 72000) * kbps / hz) + pad,
+      ch: ((u8[i + 3] >> 6) & 3) === 3 ? 1 : 2,
+      crc: (u8[i + 1] & 1) === 0 ? 2 : 0
+    };
+  }
+  const same = (a, b) => a && b && a.ver === b.ver && a.hz === b.hz;
+  // first frame: a header that is followed by a matching header
+  let first = -1;
+  for (let i = p, lim = Math.min(n - 4, p + 2097152); i <= lim; i++) {
+    const h = header(i);
+    if (h && same(h, header(i + h.len))) { first = i; break; }
+  }
+  if (first < 0) return null;
+  const base = header(first);
+  // a leading Xing/Info/VBRI frame carries no audio: leave it out
+  let i = first;
+  {
+    const side = base.ver === 3 ? (base.ch === 2 ? 32 : 17) : (base.ch === 2 ? 17 : 9);
+    const tag = (o) => o + 4 <= n ? String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]) : '';
+    const a = tag(first + 4 + base.crc + side), b = tag(first + 4 + 32);
+    if (a === 'Xing' || a === 'Info' || b === 'VBRI') i = first + base.len;
+  }
+  const offs = [], lens = [];
+  let kbMin = 999, kbMax = 0;
+  while (i + 4 <= n) {
+    let h = header(i);
+    if (!same(h, base)) {
+      if (u8[i] === 0x54 && u8[i + 1] === 0x41 && u8[i + 2] === 0x47) break;      // ID3v1 'TAG'
+      let found = -1;
+      for (let j = i + 1, lim = Math.min(n - 4, i + 16384); j <= lim; j++) {
+        const g = header(j);
+        if (same(g, base) && (j + g.len >= n - 4 || same(header(j + g.len), base))) { found = j; break; }
+      }
+      if (found < 0) break;
+      i = found; h = header(i);
+    }
+    if (i + h.len > n) break;                                                     // cut-off last frame
+    offs.push(i); lens.push(h.len); if (h.kbps < kbMin) kbMin = h.kbps; if (h.kbps > kbMax) kbMax = h.kbps; i += h.len;
+  }
+  const count = offs.length;
+  if (count < 2) return null;
+  let length = 0;
+  for (let k = 0; k < count; k++) length += lens[k];
+
+  // ---- boxes
+  const str = (s) => Uint8Array.from(s, (c) => c.charCodeAt(0));
+  const u32a = (v) => { const a = new Uint8Array(v.length * 4), d = new DataView(a.buffer); for (let k = 0; k < v.length; k++) d.setUint32(k * 4, v[k] >>> 0); return a; };
+  const u32 = (...v) => u32a(v);
+  const u16 = (...v) => { const a = new Uint8Array(v.length * 2), d = new DataView(a.buffer); v.forEach((x, k) => d.setUint16(k * 2, x)); return a; };
+  const cat = (...parts) => { let s = 0; for (const q of parts) s += q.length; const a = new Uint8Array(s); let o = 0; for (const q of parts) { a.set(q, o); o += q.length; } return a; };
+  const box = (type, ...parts) => { const body = cat(...parts); return cat(u32(body.length + 8), str(type), body); };
+  const MATRIX = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+
+  const hz = base.hz, spf = base.spf, duration = count * spf;
+  const avg = Math.round(length * 8 * hz / duration);            // bits per second
+  const PER = 24;                                                  // frames per chunk (~0.6 s)
+  const chunks = Math.ceil(count / PER), lastN = count - (chunks - 1) * PER;
+
+  const ftyp = box('ftyp', str('isom'), u32(0x200), str('isomiso2mp41'));
+  const esds = box('esds', u32(0),
+    Uint8Array.of(0x03, 21, 0x00, 0x01, 0x00,
+      0x04, 13, hz >= 32000 ? 0x6b : 0x69, 0x15, 0, 0, 0),
+    u32(Math.max(avg, base.kbps * 1000), avg),
+    Uint8Array.of(0x06, 1, 0x02));
+  const mp4a = box('mp4a', new Uint8Array(6), u16(1), new Uint8Array(8), u16(base.ch, 16, 0, 0), u32(hz * 65536), esds);
+  const stsd = box('stsd', u32(0, 1), mp4a);
+  const stts = box('stts', u32(0, 1, count, spf));
+  const stsc = lastN === PER || chunks === 1
+    ? box('stsc', u32(0, 1, 1, chunks === 1 ? count : PER, 1))
+    : box('stsc', u32(0, 2, 1, PER, 1, chunks, lastN, 1));
+  const stsz = box('stsz', u32(0, 0, count), u32a(lens));
+  const stcoSize = 16 + chunks * 4;
+
+  const build = (stco) => {
+    const stbl = box('stbl', stsd, stts, stsc, stsz, stco);
+    const minf = box('minf', box('smhd', u32(0, 0)),
+      box('dinf', box('dref', u32(0, 1), box('url ', u32(1)))), stbl);
+    const mdia = box('mdia', box('mdhd', u32(0, 0, 0, hz, duration), u16(0x55c4, 0)),
+      box('hdlr', u32(0, 0), str('soun'), new Uint8Array(12), str('SoundHandler\0')), minf);
+    const trak = box('trak',
+      box('tkhd', u32(3, 0, 0, 1, 0, duration, 0, 0), u16(0, 1, 0x100, 0), MATRIX, u32(0, 0)), mdia);
+    return box('moov',
+      box('mvhd', u32(0, 0, 0, hz, duration, 0x10000), u16(0x100, 0), u32(0, 0), MATRIX, new Uint8Array(24), u32(2)),
+      trak);
+  };
+  const offset = ftyp.length + build(new Uint8Array(stcoSize)).length + 8;   // where the MP3 frames start
+  const co = new Array(chunks), cum = new Array(count);
+  let run = offset;
+  for (let k = 0; k < count; k++) { if (k % PER === 0) co[k / PER] = run; cum[k] = run - offset; run += lens[k]; }
+  const moov = build(box('stco', u32(0, chunks), u32a(co)));
+
+  // payload: the frames, as few slices of the source as possible
+  const parts = [cat(ftyp, moov, u32(length + 8), str('mdat'))];
+  let a = offs[0], b = offs[0] + lens[0];
+  for (let k = 1; k < count; k++) {
+    if (offs[k] === b) b += lens[k];
+    else { parts.push(u8.subarray(a, b)); a = offs[k]; b = a + lens[k]; }
+  }
+  parts.push(u8.subarray(a, b));
+  // A header frame for the plain-MP3 view (bytes [offset, offset+length) with this in front):
+  // frame count, byte count and a seek table, so players show the right length and seek
+  // accurately even when the bitrate varies.
+  const side = base.ver === 3 ? (base.ch === 2 ? 32 : 17) : (base.ch === 2 ? 17 : 9);
+  const table = base.ver === 3 ? BR1 : BR2, perKb = (base.ver === 3 ? 144000 : 72000) / hz;
+  let xi = 1; while (xi < 14 && Math.floor(perKb * table[xi]) < 4 + side + 120) xi++;
+  const xlen = Math.floor(perKb * table[xi]), xing = new Uint8Array(xlen), xd = new DataView(xing.buffer);
+  xing[0] = 0xff; xing[1] = u8[offs[0] + 1] | 1; xing[2] = (xi << 4) | (u8[offs[0] + 2] & 0x0c); xing[3] = u8[offs[0] + 3];
+  xing.set(str(kbMin === kbMax ? 'Info' : 'Xing'), 4 + side);
+  xd.setUint32(8 + side, 7); xd.setUint32(12 + side, count); xd.setUint32(16 + side, xlen + length);
+  for (let k = 0; k < 100; k++) xing[20 + side + k] = Math.min(255, Math.floor(256 * (xlen + cum[Math.min(count - 1, Math.floor(k / 100 * count))]) / (xlen + length)));
+  return {
+    parts, size: offset + length, offset, length, xing,
+    kbps: Math.round(avg / 1000), hz, ch: base.ch, dur: duration / hz
+  };
+}
+</script>
+<script>
+(function () {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const SVGNS = 'http://www.w3.org/2000/svg';
+const icon = (name) => {
+  const s = document.createElementNS(SVGNS, 'svg'); s.setAttribute('aria-hidden', 'true');
+  const u = document.createElementNS(SVGNS, 'use'); u.setAttribute('href', '#i-' + name); s.appendChild(u); return s;
+};
+
+/* ---- the three radio styles of the in-game MechRadio ---- */
+const STYLES = [['', '—', 'No style'], ['iron', 'IRON', 'Iron'], ['brutal', 'BRUTAL', 'Brutal'], ['aeterna', 'AETERNA', 'Aeterna']];
+const STY = {}; STYLES.forEach(([k, label, name]) => { STY[k] = { label, name }; });
+
+/* ---- where the page runs. null: as a Claude artifact, songs are stored with the page.
+        An object: hosted on the web, songs come from a music folder beside it. ---- */
+const SITE = {"music": "../radio/", "manifest": "tracks.json", "api": "https://api.github.com/repos/auxt/mechtrophic/contents/radio", "home": "../"};
+
+/* ---- two placeholder loops shipped with the page, shown only while the library is empty ---- */
+const DEMO = [];
+
+/* ---- state ---- */
+const S = { tab: 'library', q: '', style: '', sort: { key: 'added', dir: 1 }, sel: null, cur: null, shuffle: false, repeat: 'off', vol: 100 };
+let user = [];              // artifact: songs stored with the page (one db document each)
+let site = [];              // web: songs listed in tracks.json or found in the music folder
+let local = [];             // web: songs added in this browser (IndexedDB)
+let IDB = null;
+const hotSet = new Set(), durSeen = {};   // web: Hot List and learned lengths of the folder's songs, kept in this browser
+try {
+  JSON.parse(localStorage.getItem('mechradio.hot') || '[]').forEach((x) => { if (typeof x === 'string') hotSet.add(x); });
+  Object.assign(durSeen, JSON.parse(localStorage.getItem('mechradio.dur') || '{}'));
+} catch (e) { /* storage can be missing */ }
+let temp = [];              // songs added in a view that cannot store them
+let jobs = [];              // transfers
+let libState = 'connecting';// connecting | ready | unreachable | offline
+let DB = null, ASSETS = null, COL = null, usage = null;
+let flashText = '', flashTimer = 0;   // a failed save, shown in the status bar for a few seconds
+let pendingDlg = null;
+
+const own = () => SITE ? site.concat(local, temp) : user.concat(temp);
+const allTracks = () => { const a = own(); return (a.length || SITE || libState === 'connecting') ? a : DEMO; };
+const byId = (id) => id ? (allTracks().find((t) => t.id === id) || null) : null;
+const fileName = (t) => (t.artist ? t.artist + ' - ' : '') + t.title + (t.wrap === 'none' ? '.m4a' : '.mp3');
+const fmtClock = (s) => { s = (isFinite(s) && s > 0) ? Math.floor(s) : 0; return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const fmtLen = (s) => s > 0 ? Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0') : '–';
+const fmtMB = (b) => b > 0 ? (b / 1048576).toFixed(1) + ' MB' : '–';
+
+try {
+  const p = JSON.parse(localStorage.getItem('mechradio.prefs') || '{}');
+  if (typeof p.vol === 'number') S.vol = Math.max(0, Math.min(100, p.vol));
+  S.shuffle = p.shuffle === true;
+  if (['off', 'all', 'one'].includes(p.repeat)) S.repeat = p.repeat;
+  if (typeof p.style === 'string' && STY[p.style]) S.style = p.style;
+} catch (e) { /* storage can be missing */ }
+const savePrefs = () => { try { localStorage.setItem('mechradio.prefs', JSON.stringify({ vol: S.vol, shuffle: S.shuffle, repeat: S.repeat, style: S.style })); } catch (e) { /* fine without */ } };
+
+/* ================= list ================= */
+const SORT_KEYS = ['name', 'dur', 'kbps', 'bytes', 'style'];
+function viewTracks() {
+  let a = allTracks();
+  if (S.tab === 'hot') a = a.filter((t) => t.hot);
+  if (S.style) a = a.filter((t) => t.style === S.style);
+  const q = S.q.trim().toLowerCase();
+  if (q) a = a.filter((t) => (fileName(t) + ' ' + STY[t.style].label + ' ' + STY[t.style].name).toLowerCase().includes(q));
+  const k = S.sort.key, d = S.sort.dir;
+  const val = (t) => k === 'name' ? fileName(t).toLowerCase() : k === 'style' ? (t.style || '~') : (t[k] || 0);
+  return a.slice().sort((x, y) => { const p = val(x), r = val(y); return p < r ? -d : p > r ? d : x.added - y.added; });
+}
+function chip(t) {
+  if (t.kind === 'demo') return el('span', 'chip f-test', 'TEST');
+  return el('span', 'chip f-' + (t.style || 'none'), STY[t.style].label);
+}
+function buildRow(t) {
+  const r = el('div', 'row'); r.dataset.id = t.id; r.setAttribute('role', 'option');
+  if (t.id === S.sel) { r.classList.add('sel'); r.setAttribute('aria-selected', 'true'); }
+  if (t.id === S.cur) r.classList.add('cur');
+  const hot = el('button', 'ib hot'); hot.type = 'button'; hot.tabIndex = -1;
+  hot.setAttribute('aria-label', t.hot ? 'Take off the Hot List' : 'Put on the Hot List'); hot.setAttribute('aria-pressed', String(!!t.hot)); hot.appendChild(icon('heart'));
+  const meta = el('span', 'meta');
+  meta.append(el('span', 'num', fmtLen(t.dur)), el('span', 'num c-kb', t.kbps ? t.kbps + ' kbps' : '–'), el('span', 'num c-sz', fmtMB(t.bytes)), chip(t));
+  r.append(hot, el('span', 'nm', fileName(t)), meta);
+  if (t.kind !== 'demo' && t.kind !== 'site') {
+    const more = el('button', 'ib more'); more.type = 'button'; more.tabIndex = -1; more.setAttribute('aria-label', 'Properties of ' + t.title); more.appendChild(icon('more')); r.appendChild(more);
+  } else r.appendChild(el('span', 'more'));
+  return r;
+}
+function renderList() {
+  const rows = $('rows'), keep = rows.scrollTop, v = viewTracks();
+  rows.textContent = '';
+  if (!v.length) {
+    const q = S.q.trim();
+    rows.appendChild(el('div', 'empty',
+      libState === 'connecting' ? (SITE ? 'Tuning in…' : 'Connecting to your library…')
+      : q ? 'No song matches “' + q + '”.'
+      : S.tab === 'hot' ? 'Your Hot List is empty. Press the heart next to a song to put it here.'
+      : S.style ? 'No songs in the ' + STY[S.style].name + ' style.'
+      : 'No songs yet. Press Add songs… to bring in your MP3s.'));
+  } else { const f = document.createDocumentFragment(); v.forEach((t) => f.appendChild(buildRow(t))); rows.appendChild(f); }
+  rows.scrollTop = keep;
+  $('cols').querySelectorAll('button').forEach((b) => { if (b.dataset.k === S.sort.key) b.dataset.dir = String(S.sort.dir); else delete b.dataset.dir; });
+  const note = $('note');
+  const demo = allTracks() === DEMO;
+  if (S.tab === 'library' && demo) { note.hidden = false; note.textContent = 'These two test signals are placeholders so you can try the player. Download your songs from ElevenLabs as MP3, press Add songs…, and yours take their place.'; }
+  else if (temp.length) { note.hidden = false; note.textContent = 'Songs marked “not saved” live only in this view and are gone when you close the page.'; }
+  else note.hidden = true;
+}
+function markRows() {
+  $('rows').querySelectorAll('.row').forEach((r) => {
+    const on = r.dataset.id === S.sel; r.classList.toggle('sel', on); if (on) r.setAttribute('aria-selected', 'true'); else r.removeAttribute('aria-selected');
+    r.classList.toggle('cur', r.dataset.id === S.cur);
+  });
+}
+function renderTabs() {
+  ['library', 'hot', 'transfer'].forEach((k) => $('tab-' + k).setAttribute('aria-selected', String(S.tab === k)));
+  $('paneList').hidden = S.tab === 'transfer'; $('paneXfer').hidden = S.tab !== 'transfer';
+  $('paneList').setAttribute('aria-labelledby', S.tab === 'hot' ? 'tab-hot' : 'tab-library');
+  const busy = jobs.filter((j) => j.state === 'active' || j.state === 'queued').length;
+  $('xBadge').textContent = busy ? '(' + busy + ')' : '';
+}
+function renderStatus() {
+  let led = 'warn', text = SITE ? 'Tuning in…' : 'Connecting to your library…';
+  if (flashText) { led = 'off'; text = flashText; }
+  else if (SITE) {
+    if (libState === 'ready') { led = 'on'; text = 'On air · songs from the game'; }
+    else if (libState === 'unreachable') text = 'Song list unavailable';
+    else if (libState === 'offline') { led = 'off'; text = 'Can’t load the song list'; }
+  }
+  else if (libState === 'ready') { led = 'on'; text = ASSETS ? 'Online · songs are saved' : 'Online · listen only'; }
+  else if (libState === 'unreachable') { text = 'Library unreachable · retrying'; }
+  else if (libState === 'offline') { led = 'off'; text = 'Offline · songs are not saved'; }
+  $('led').className = 'led ' + led; $('sText').textContent = text;
+  const mine = own(), bytes = mine.reduce((s, t) => s + (t.bytes || 0), 0);
+  let c = mine.length ? mine.length + (mine.length === 1 ? ' song · ' : ' songs · ') + fmtMB(bytes) : 'No songs yet';
+  if (usage && usage.maxBytes > 0 && usage.bytes / usage.maxBytes >= 0.5) c += ' · storage ' + Math.round(usage.bytes / usage.maxBytes * 100) + '% full';
+  $('sCount').textContent = c;
+}
+function flash(msg) { flashText = msg; clearTimeout(flashTimer); flashTimer = setTimeout(() => { flashText = ''; renderStatus(); }, 6000); renderStatus(); }
+function renderAll() {
+  if (pendingDlg && byId(pendingDlg.id)) { const d = pendingDlg; pendingDlg = null; openProps(d.id, d); }
+  renderTabs(); renderList(); renderTuner(); renderStatus(); renderJobs();
+}
+
+/* ================= player ================= */
+const audio = new Audio(); audio.preload = 'auto';
+const SILENCE = 'data:audio/wav;base64,UklGRuQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YcADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIA=';
+let token = 0, mode = 'stopped', errText = '', loadPct = -1;
+let loadedId = null, unlocked = false, cueAt = 0, pendingSeek = 0, dragFrac = -1;
+const blobs = new Map(), flight = new Map(), hist = [];
+const touch = (id) => { const u = blobs.get(id); blobs.delete(id); blobs.set(id, u); return u; };
+function trimBlobs() { for (const id of blobs.keys()) { if (blobs.size <= 4) break; if (id === loadedId) continue; URL.revokeObjectURL(blobs.get(id)); blobs.delete(id); } }
+
+/* Every song is fetched whole, then played from memory: that works the same in every browser and
+   seeks exactly. A stored MP3 sits inside an MP4 whose bytes [off, off+len) are the original MP3
+   frames, so the player gets that slice (behind its small header frame) as a plain MP3 again. */
+function fetchBlobUrl(t, onPct) {
+  if (blobs.has(t.id)) return Promise.resolve(touch(t.id));
+  if (flight.has(t.id)) return flight.get(t.id);
+  const job = (async () => {
+    const res = await fetch(t.kind === 'demo' ? t.src : '/_blob/' + t.asset);
+    if (!res.ok) throw new Error('http ' + res.status);
+    const total = Number(res.headers.get('content-length')) || t.bytes || 0;
+    let blob;
+    if (res.body && res.body.getReader) {
+      const rd = res.body.getReader(), parts = []; let got = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; if (onPct && total) onPct(Math.min(99, Math.round(got / total * 100))); }
+      blob = new Blob(parts);
+    } else blob = await res.blob();
+    let out;
+    if (t.kind === 'demo') out = blob.slice(0, blob.size, 'audio/mpeg');
+    else if (t.wrap !== 'mp3mp4') out = blob.slice(0, blob.size, 'audio/mp4');
+    else {
+      if (!(t.len > 0) || t.off + t.len > blob.size) throw new Error('range');
+      const body = blob.slice(t.off, t.off + t.len);
+      out = new Blob(t.xing ? [t.xing, body] : [body], { type: 'audio/mpeg' });
+    }
+    const url = URL.createObjectURL(out);
+    blobs.set(t.id, url); trimBlobs();
+    return url;
+  })();
+  flight.set(t.id, job); const done = () => flight.delete(t.id); job.then(done, done);
+  return job;
+}
+const sourceNow = (t) => (t.kind === 'site' || t.kind === 'temp') ? t.src
+  : t.kind === 'local' ? (t.src || (t.src = URL.createObjectURL(t.blob)))
+  : blobs.has(t.id) ? touch(t.id) : null;
+function begin(t, url, at, my) {
+  loadedId = t.id; pendingSeek = at > 0 ? at : 0;
+  audio.src = url;
+  const p = audio.play();
+  if (p && p.then) p.then(() => {}, (e) => { if (my === token && e && e.name === 'NotAllowedError') { mode = 'paused'; renderTuner(); } });
+  mediaMeta(t);
+}
+function startTrack(id, at) {
+  const t = byId(id); if (!t) return;
+  const my = ++token;
+  if (S.cur && S.cur !== id) { hist.push(S.cur); if (hist.length > 50) hist.shift(); }
+  S.cur = id; S.sel = id; cueAt = 0; loadedId = null; mode = 'loading'; loadPct = -1; errText = '';
+  const now = sourceNow(t);
+  if (now) begin(t, now, at || 0, my);
+  else {
+    if (!unlocked) { try { audio.src = SILENCE; const p = audio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* ignore */ } unlocked = true; }
+    fetchBlobUrl(t, (pct) => { if (my === token) { loadPct = pct; renderState(); } })
+      .then((url) => { if (my === token) begin(t, url, at || 0, my); })
+      .catch(() => { if (my === token) { mode = 'error'; errText = 'CAN’T LOAD THIS SONG'; renderTuner(); } });
+  }
+  markRows(); renderTuner();
+}
+function togglePlay() {
+  if (!S.cur || !byId(S.cur)) { const v = viewTracks(); if (v.length) startTrack(v[0].id); return; }
+  if (mode === 'loading') { stop(); return; }
+  if (!loadedId || mode === 'error') { startTrack(S.cur, cueAt); return; }
+  if (audio.paused) { const p = audio.play(); if (p && p.catch) p.catch(() => {}); } else audio.pause();
+}
+function stop() {
+  ++token; mode = 'stopped'; cueAt = 0;
+  try { audio.pause(); if (loadedId) audio.currentTime = 0; } catch (e) { /* ignore */ }
+  renderTuner();
+}
+function order() { const v = viewTracks(); return v.some((t) => t.id === S.cur) ? v : allTracks(); }
+function step(dir, auto) {
+  const list = order(); if (!list.length) return;
+  if (auto && S.repeat === 'one' && byId(S.cur)) { startTrack(S.cur); return; }
+  let i = list.findIndex((t) => t.id === S.cur), n = null;
+  if (S.shuffle && list.length > 1) {
+    if (dir < 0) { while (hist.length && !n) { const h = hist.pop(); n = list.find((t) => t.id === h) || null; } if (n) { const keep = hist.length; startTrack(n.id); hist.length = keep; return; } }
+    do { n = list[Math.floor(Math.random() * list.length)]; } while (n.id === S.cur);
+  } else {
+    i += dir;
+    if (i >= list.length) { if (auto && S.repeat !== 'all') { stop(); return; } i = 0; }
+    if (i < 0) i = list.length - 1;
+    n = list[i];
+  }
+  startTrack(n.id);
+}
+function prefetchNext() {
+  if (S.shuffle || S.repeat === 'one') return;
+  const list = order(), i = list.findIndex((t) => t.id === S.cur), n = list[(i + 1) % list.length];
+  if (n && n.id !== S.cur && !sourceNow(n)) fetchBlobUrl(n).catch(() => {});
+}
+const curDur = () => { const t = byId(S.cur); return t && t.dur > 0 ? t.dur : (loadedId && loadedId === S.cur && isFinite(audio.duration) && audio.duration > 0) ? audio.duration : 0; };
+const curPos = () => (loadedId === S.cur && loadedId) ? (audio.currentTime || 0) : cueAt;
+function seekFrac(f) {
+  const d = curDur(); if (!(d > 0) || !byId(S.cur)) return;
+  const at = Math.max(0, Math.min(d - 0.1, f * d));
+  if (loadedId === S.cur && audio.readyState > 0) { try { audio.currentTime = at; } catch (e) { /* ignore */ } } else cueAt = at;
+  renderTime();
+}
+audio.addEventListener('playing', () => { if (!loadedId) return; mode = 'playing'; unlocked = true; renderTuner(); prefetchNext(); });
+audio.addEventListener('pause', () => { if (!loadedId || audio.ended || mode === 'stopped' || mode === 'loading') return; mode = 'paused'; renderTuner(); });
+audio.addEventListener('loadedmetadata', () => {
+  if (!loadedId) return;
+  if (pendingSeek > 0) { try { audio.currentTime = pendingSeek; } catch (e) { /* ignore */ } pendingSeek = 0; }
+  const t = byId(loadedId);
+  if (t && !(t.dur > 0) && isFinite(audio.duration) && audio.duration > 0) {      // a song the list had no length for
+    t.dur = Math.round(audio.duration * 100) / 100;
+    if (t.kind === 'site') { durSeen[t.k + ':' + t.bytes] = t.dur; try { localStorage.setItem('mechradio.dur', JSON.stringify(durSeen)); } catch (e) { /* fine */ } }
+    renderList();
+  }
+  renderTime();
+});
+audio.addEventListener('timeupdate', () => { if (loadedId) renderTime(); });
+audio.addEventListener('ended', () => { if (loadedId && audio.ended) step(1, true); });
+audio.addEventListener('error', () => {
+  if (!loadedId) return;
+  mode = 'error'; errText = 'CAN’T PLAY THIS FILE'; loadedId = null; renderTuner();
+});
+function mediaMeta(t) {
+  try {
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+    navigator.mediaSession.metadata = new MediaMetadata({ title: t.title, artist: t.artist || 'MechRadio', album: t.style ? 'MechRadio ' + STY[t.style].name : 'MechRadio' });
+  } catch (e) { /* optional */ }
+}
+try {
+  if ('mediaSession' in navigator) {
+    const ms = navigator.mediaSession, set = (k, f) => { try { ms.setActionHandler(k, f); } catch (e) { /* unsupported action */ } };
+    set('play', () => togglePlay()); set('pause', () => { if (!audio.paused) audio.pause(); });
+    set('previoustrack', () => step(-1)); set('nexttrack', () => step(1)); set('stop', () => stop());
+    set('seekto', (d) => { const dur = curDur(); if (d && dur > 0 && typeof d.seekTime === 'number') seekFrac(d.seekTime / dur); });
+  }
+} catch (e) { /* optional */ }
+
+/* ---- tuner display ---- */
+const wave = $('wave');
+function renderState() {
+  const st = $('lcdState'); let s = 'STOPPED';
+  if (!byId(S.cur)) s = 'STANDBY';
+  else if (mode === 'loading') s = loadPct >= 0 ? 'TUNING ' + loadPct + '%' : 'TUNING…';
+  else if (mode === 'playing') s = 'ON AIR';
+  else if (mode === 'paused') s = 'PAUSED';
+  else if (mode === 'error') s = errText;
+  st.textContent = s; st.classList.toggle('live', mode === 'playing');
+  const playing = mode === 'playing' || mode === 'loading';
+  $('playUse').setAttribute('href', playing ? '#i-pause' : '#i-play');
+  $('bPlay').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+}
+let marqText = null;
+function setMarquee(text) {
+  if (text === marqText) return; marqText = text;
+  const m = $('marq'), tape = $('tape');
+  m.classList.remove('run'); tape.textContent = ''; tape.appendChild(el('span', null, text));
+  requestAnimationFrame(() => {
+    if (marqText !== text) return;
+    const w = tape.firstChild.getBoundingClientRect().width;
+    if (w - 56 > m.clientWidth) { const twin = el('span', null, text); twin.setAttribute('aria-hidden', 'true'); tape.appendChild(twin); m.style.setProperty('--marq-t', Math.max(6, w / 45).toFixed(1) + 's'); m.classList.add('run'); }
+  });
+}
+function renderTime() {
+  const d = curDur(), pos = dragFrac >= 0 ? dragFrac * d : curPos();
+  $('lcdTime').textContent = fmtClock(pos);
+  $('lcdTotal').textContent = byId(S.cur) && d > 0 ? '/ ' + fmtClock(d) : '';
+  wave.setAttribute('aria-valuenow', String(d > 0 ? Math.round(pos / d * 100) : 0));
+  wave.setAttribute('aria-valuetext', fmtLen(pos) + ' of ' + fmtLen(d));
+  drawWave();
+}
+function drawWave() {
+  const r = wave.getBoundingClientRect(), dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
+  if (wave.width !== W || wave.height !== H) { wave.width = W; wave.height = H; }
+  const g = wave.getContext('2d'); g.clearRect(0, 0, W, H);
+  const t = byId(S.cur), d = curDur(), frac = d > 0 ? Math.min(1, (dragFrac >= 0 ? dragFrac * d : curPos()) / d) : 0;
+  const stepPx = Math.round(4 * dpr), bw = Math.round(3 * dpr), n = Math.floor(W / stepPx), pk = t && t.peaks && t.peaks.length ? t.peaks : null;
+  for (let i = 0; i < n; i++) {
+    const v = pk ? pk[Math.min(pk.length - 1, Math.floor(i / n * pk.length))] / 100 : 0.1;
+    const h = Math.max(2 * dpr, Math.round(v * (H - 2 * dpr)));
+    g.fillStyle = (t && i / n < frac) ? '#73ffac' : '#1d5a3a';
+    g.fillRect(i * stepPx, Math.round((H - h) / 2), bw, h);
+  }
+  if (t && d > 0) { g.fillStyle = '#f2fff7'; g.fillRect(Math.min(W - dpr, Math.round(frac * W)), 0, Math.max(1, Math.round(dpr)), H); }
+}
+function renderTuner() {
+  const t = byId(S.cur);
+  $('win').dataset.f = t ? (t.style || '') : '';
+  $('tbSong').textContent = t ? '— ' + fileName(t) : '';
+  setMarquee(t ? fileName(t).replace(/\.(mp3|m4a)$/, '').toUpperCase() : 'NO SIGNAL');
+  $('lcdSub').textContent = !t ? 'PICK A SONG' : t.kind === 'demo' ? 'TEST SIGNAL' : t.style ? 'STYLE: ' + STY[t.style].label : t.kind === 'site' ? 'MECHRADIO' : 'OPEN FREQUENCY';
+  $('lcdSpec').textContent = t && t.kbps ? t.kbps + ' KBPS' + (t.hz ? ' ' + (t.hz / 1000).toFixed(t.hz % 1000 ? 1 : 0) + ' KHZ' : '') : '';
+  $('bShuf').setAttribute('aria-pressed', String(S.shuffle));
+  $('bRep').setAttribute('aria-pressed', String(S.repeat !== 'off'));
+  $('bRep').setAttribute('aria-label', 'Repeat: ' + (S.repeat === 'one' ? 'this song' : S.repeat === 'all' ? 'all songs' : 'off'));
+  if (S.repeat === 'one') $('bRep').dataset.one = '1'; else delete $('bRep').dataset.one;
+  renderState(); renderTime();
+}
+
+/* ================= adding songs ================= */
+let jobSeq = 0, running = false, wentToXfer = false;
+let capsResolve; const capsReady = new Promise((r) => { capsResolve = r; });
+function setLib(s) { libState = s; if (s !== 'connecting') capsResolve(); renderAll(); }
+const fail = (msg) => { const e = new Error(msg); e.userMsg = msg; return e; };
+const tag = (u8, o) => o + 4 <= u8.length ? String.fromCharCode(u8[o], u8[o + 1], u8[o + 2], u8[o + 3]) : '';
+function nameParts(file) {
+  const base = String(file || 'Untitled').replace(/\.[A-Za-z0-9]{2,4}$/, '').replace(/_/g, ' ').replace(/\s+/g, ' ').trim() || 'Untitled';
+  const i = base.indexOf(' - ');
+  return i > 0 ? { artist: base.slice(0, i).trim().slice(0, 120), title: base.slice(i + 3).trim().slice(0, 160) || base } : { artist: '', title: base.slice(0, 160) };
+}
+/* decode once at a low sample rate to draw the waveform and read the length */
+async function analyse(u8) {
+  const AC = window.OfflineAudioContext || window.webkitOfflineAudioContext; if (!AC) return null;
+  let ctx = null;
+  for (const rate of [8000, 22050, 44100]) { try { ctx = new AC(1, 2, rate); break; } catch (e) { ctx = null; } }
+  if (!ctx) return null;
+  let buf;
+  try {
+    const copy = u8.buffer.slice(u8.byteOffset, u8.byteOffset + u8.byteLength);
+    buf = await Promise.race([
+      new Promise((res, rej) => { const p = ctx.decodeAudioData(copy, res, rej); if (p && p.catch) p.catch(rej); }),
+      new Promise((res, rej) => setTimeout(() => rej(new Error('slow')), 30000))
+    ]);
+  } catch (e) { return null; }
+  if (!buf || !buf.length) return null;
+  const N = 160, L = buf.length, pk = new Array(N).fill(0), stride = Math.max(1, Math.floor(L / (N * 500)));
+  for (let c = 0; c < Math.min(2, buf.numberOfChannels); c++) {
+    const d = buf.getChannelData(c);
+    for (let i = 0; i < L; i += stride) { const v = Math.abs(d[i]), b = Math.min(N - 1, Math.floor(i / L * N)); if (v > pk[b]) pk[b] = v; }
+  }
+  const mx = Math.max.apply(null, pk) || 1;
+  return { peaks: pk.map((v) => Math.round(v / mx * 100)), dur: buf.duration, ch: buf.numberOfChannels };
+}
+const UPLOAD_ERRORS = {
+  too_large: 'Over the 32 MB limit for one song.', quota_or_state: 'The library’s storage is full. Remove a song first.',
+  rate_limited: 'Too many uploads at once. Try again in a minute.', upstream_auth: 'Your sign-in ran out. Reload the page and try again.',
+  not_granted: 'This view can’t store songs.', capability_disabled: 'This view can’t store songs.'
+};
+async function upload(blob) {
+  try { return await ASSETS.upload(blob, { type: 'video/mp4' }); }
+  catch (e) {
+    if (e && e.code === 'store_unavailable') { await new Promise((r) => setTimeout(r, 1500)); return ASSETS.upload(blob, { type: 'video/mp4' }); }
+    throw e;
+  }
+}
+function setJob(j, status, pct, state) { j.status = status; j.pct = pct; if (state) j.state = state; renderJobs(); renderTabs(); }
+async function runJob(j) {
+  try {
+    setJob(j, 'Reading the file', 10, 'active');
+    const u8 = new Uint8Array(await j.file.arrayBuffer());
+    if (tag(u8, 0) === 'RIFF') throw fail('WAV isn’t supported here. Use the song as MP3 instead.');
+    let blob = null, m;
+    if (tag(u8, 4) === 'ftyp') {
+      if (!SITE) blob = new Blob([u8], { type: 'video/mp4' });
+      m = { wrap: 'none', off: 0, len: u8.length, bytes: u8.length, kbps: 0, hz: 0, ch: 0, dur: 0 };
+    } else {
+      setJob(j, SITE ? 'Reading the MP3' : 'Packing the MP3', 25);
+      const r = mp3ToMp4(u8);
+      if (!r) throw fail('Only MP3 and M4A files can be added.');
+      if (!SITE) blob = new Blob(r.parts, { type: 'video/mp4' });
+      m = { wrap: 'mp3mp4', off: r.offset, len: r.length, bytes: r.size, kbps: r.kbps, hz: r.hz, ch: r.ch, dur: r.dur, xing: r.xing };
+    }
+    if (blob && blob.size > 33554432) throw fail(UPLOAD_ERRORS.too_large);
+    setJob(j, 'Drawing the waveform', 40);
+    const an = await analyse(u8);
+    if (m.wrap === 'none') {
+      if (!an) throw fail('This file couldn’t be read as audio.');
+      m.dur = an.dur; m.ch = an.ch; m.kbps = an.dur > 0 ? Math.round(u8.length * 8 / an.dur / 1000) : 0;
+    }
+    const np = nameParts(j.name);
+    const xing = m.xing || null;
+    const rec = { title: np.title, artist: np.artist, style: '', file: String(j.name).slice(0, 200), wrap: m.wrap, off: m.off, len: m.len, bytes: m.bytes, kbps: m.kbps, hz: m.hz, ch: m.ch, dur: Math.round(m.dur * 100) / 100, peaks: an ? an.peaks : [], hot: false, added: Date.now() };
+    await capsReady;
+    if (SITE) {
+      const mineRec = Object.assign(rec, { id: 'local:' + Date.now().toString(36) + '-' + (++jobSeq), blob: j.file, wrap: m.wrap === 'none' ? 'none' : 'mp3', bytes: j.file.size });
+      delete mineRec.off; delete mineRec.len;
+      if (IDB) {
+        setJob(j, 'Saving in this browser', 80);
+        try { await idbPut(mineRec); } catch (e) { throw fail('This browser’s storage is full or blocked, so the song couldn’t be kept.'); }
+        local.push(fromLocal(mineRec));
+        setJob(j, 'Done · kept in this browser only', 100, 'done');
+      } else {
+        temp.push(Object.assign(mineRec, { kind: 'temp', src: URL.createObjectURL(j.file), peaks: rec.peaks.length ? rec.peaks : null }));
+        setJob(j, 'Ready, but not saved: this browser blocks storage', 100, 'done');
+      }
+    } else if (DB && ASSETS) {
+      setJob(j, 'Uploading', -1);
+      const up = await upload(blob);
+      setJob(j, 'Saving to the library', 92);
+      rec.asset = up.id; rec.xing = xing ? btoa(String.fromCharCode.apply(null, xing)) : '';
+      await COL.doc().set(rec);
+      setJob(j, 'Done', 100, 'done');
+      refreshUsage();
+    } else {
+      temp.push(Object.assign(rec, { id: 'temp-' + (++jobSeq), kind: 'temp', src: URL.createObjectURL(j.file), peaks: rec.peaks.length ? rec.peaks : null }));
+      setJob(j, 'Ready, but not saved: this view can’t store songs', 100, 'done');
+    }
+  } catch (e) {
+    const msg = (e && e.userMsg) || (e && e.code && UPLOAD_ERRORS[e.code]) || (e && e.code === 'unsupported_type' && e.message) || 'Something went wrong while adding this song. Try it again.';
+    setJob(j, msg, 0, 'failed');
+  }
+  j.file = null;
+}
+async function pump() {
+  if (running) return; running = true;
+  for (;;) { const j = jobs.find((x) => x.state === 'queued'); if (!j) break; await runJob(j); renderAll(); }
+  running = false;
+  if (wentToXfer && S.tab === 'transfer' && jobs.length && jobs.every((x) => x.state === 'done')) setTimeout(() => { if (S.tab === 'transfer' && !running) { S.tab = 'library'; renderAll(); } }, 1100);
+  wentToXfer = false;
+}
+function addFiles(list) {
+  const files = Array.from(list || []); if (!files.length) return;
+  files.forEach((f) => jobs.push({ id: ++jobSeq, name: f.name, bytes: f.size, file: f, status: 'Waiting', pct: 0, state: 'queued' }));
+  if (S.tab !== 'transfer') { S.tab = 'transfer'; wentToXfer = true; }
+  renderAll(); pump();
+}
+function renderJobs() {
+  const box = $('xlist');
+  $('bClear').disabled = !jobs.some((j) => j.state === 'done' || j.state === 'failed');
+  if (!jobs.length) {
+    box.textContent = ''; const e = el('div', 'empty');
+    e.append('Nothing in transfer.', el('br'), SITE ? 'Press Add songs… to play your own MP3s here. They stay in this browser only and are not uploaded anywhere.' : 'Download your songs from ElevenLabs as MP3, then press Add songs… and pick the files. Each one shows here while it is stored.');
+    box.appendChild(e); return;
+  }
+  box.textContent = '';
+  jobs.slice().reverse().forEach((j) => {
+    const r = el('div', 'xrow' + (j.state === 'failed' ? ' failed' : ''));
+    const bar = el('div', 'bar' + (j.pct < 0 ? ' busy' : '')), fill = el('i'); if (j.pct >= 0) fill.style.width = j.pct + '%'; bar.appendChild(fill);
+    bar.setAttribute('role', 'progressbar'); if (j.pct >= 0) bar.setAttribute('aria-valuenow', String(j.pct));
+    r.append(el('span', 'xn', j.name), bar, el('span', 'xz', fmtMB(j.bytes)), el('span', 'xs', j.status));
+    box.appendChild(r);
+  });
+}
+
+/* ================= library storage ================= */
+function fromDoc(id, d) {
+  if (!d || typeof d !== 'object') return null;
+  const asset = typeof d.asset === 'string' && /^[A-Za-z0-9_-]{6,80}$/.test(d.asset) ? d.asset : '';
+  if (!asset) return null;
+  const num = (v) => (typeof v === 'number' && isFinite(v) && v >= 0) ? v : 0;
+  const str = (v, n) => (typeof v === 'string' ? v : '').slice(0, n);
+  let xing = null;
+  if (typeof d.xing === 'string' && d.xing && d.xing.length < 4000) { try { xing = Uint8Array.from(atob(d.xing), (c) => c.charCodeAt(0)); } catch (e) { xing = null; } }
+  return {
+    xing,
+    id, kind: 'asset', asset, title: str(d.title, 160) || 'Untitled', artist: str(d.artist, 120), style: STY[d.style] ? d.style : '', file: str(d.file, 200),
+    wrap: d.wrap === 'mp3mp4' ? 'mp3mp4' : 'none', off: num(d.off), len: num(d.len), bytes: num(d.bytes), kbps: Math.round(num(d.kbps)), hz: num(d.hz), ch: num(d.ch), dur: num(d.dur),
+    peaks: Array.isArray(d.peaks) && d.peaks.length ? d.peaks.slice(0, 400).map((v) => Math.max(0, Math.min(100, Number(v) || 0))) : null, hot: d.hot === true, added: num(d.added)
+  };
+}
+function refreshUsage() { if (ASSETS) ASSETS.list().then((r) => { usage = r && r.usage ? r.usage : null; renderStatus(); }, () => {}); }
+/* ---- hosted on the web: the folder's songs from tracks.json, own songs from this browser ---- */
+const cleanNum = (v) => (typeof v === 'number' && isFinite(v) && v >= 0) ? v : 0;
+const cleanStr = (v, n) => (typeof v === 'string' ? v : '').slice(0, n);
+const cleanPeaks = (p) => Array.isArray(p) && p.length ? p.slice(0, 400).map((v) => Math.max(0, Math.min(100, Number(v) || 0))) : null;
+const prettyName = (k) => k.replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(Ii|Iii|Iv|Vi|Vii|Viii|Ix)\b/g, (r) => r.toUpperCase());
+function fromSite(m, i) {
+  if (!m || typeof m.k !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9_.\- ]{0,120}$/.test(m.k)) return null;
+  const id = 'site:' + m.k, bytes = cleanNum(m.bytes);
+  return {
+    id, kind: 'site', k: m.k, src: SITE.music + encodeURIComponent(m.k) + '.mp3', title: cleanStr(m.title, 160) || m.k, artist: cleanStr(m.artist, 120), style: STY[m.style] ? m.style : '', wrap: 'mp3',
+    bytes, kbps: Math.round(cleanNum(m.kbps)), hz: cleanNum(m.hz), ch: cleanNum(m.ch), dur: cleanNum(m.dur) || cleanNum(durSeen[m.k + ':' + bytes]), peaks: cleanPeaks(m.peaks), hot: hotSet.has(id), added: i + 1
+  };
+}
+function fromLocal(r) {
+  if (!r || typeof r.id !== 'string' || !(r.blob instanceof Blob)) return null;
+  return {
+    id: r.id, kind: 'local', blob: r.blob, src: '', title: cleanStr(r.title, 160) || 'Untitled', artist: cleanStr(r.artist, 120), style: STY[r.style] ? r.style : '', file: cleanStr(r.file, 200), wrap: r.wrap === 'none' ? 'none' : 'mp3',
+    bytes: cleanNum(r.bytes), kbps: Math.round(cleanNum(r.kbps)), hz: cleanNum(r.hz), ch: cleanNum(r.ch), dur: cleanNum(r.dur), peaks: cleanPeaks(r.peaks), hot: r.hot === true, added: cleanNum(r.added)
+  };
+}
+const idbReq = (r) => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+function idbOpen() {
+  return new Promise((res, rej) => {
+    let r; try { r = indexedDB.open('mechradio', 1); } catch (e) { rej(e); return; }
+    r.onupgradeneeded = () => { r.result.createObjectStore('songs', { keyPath: 'id' }); };
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    setTimeout(() => rej(new Error('slow')), 4000);
+  });
+}
+const idbPut = (rec) => idbReq(IDB.transaction('songs', 'readwrite').objectStore('songs').put(rec));
+const idbDel = (id) => idbReq(IDB.transaction('songs', 'readwrite').objectStore('songs').delete(id));
+const saveLocal = (t) => {
+  if (!IDB) return;
+  idbPut({ id: t.id, blob: t.blob, title: t.title, artist: t.artist, style: t.style, file: t.file, wrap: t.wrap, bytes: t.bytes, kbps: t.kbps, hz: t.hz, ch: t.ch, dur: t.dur, peaks: t.peaks || [], hot: !!t.hot, added: t.added })
+    .catch(() => flash('Couldn’t save that change in this browser.'));
+};
+/* songs dropped into the music folder since tracks.json was written still show up: ask GitHub what the folder holds */
+async function discover() {
+  if (!SITE.api) return;
+  let list = null;
+  try { const c = JSON.parse(sessionStorage.getItem('mechradio.gh') || 'null'); if (c && Date.now() - c.at < 600000 && Array.isArray(c.list)) list = c.list; } catch (e) { /* no cache */ }
+  if (!list) {
+    try {
+      const r = await fetch(SITE.api, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!r.ok) return;
+      const j = await r.json(); if (!Array.isArray(j)) return;
+      list = j.filter((f) => f && f.type === 'file' && typeof f.name === 'string' && /\.mp3$/i.test(f.name)).map((f) => ({ name: f.name, size: cleanNum(f.size) }));
+      try { sessionStorage.setItem('mechradio.gh', JSON.stringify({ at: Date.now(), list })); } catch (e) { /* fine */ }
+    } catch (e) { return; }
+  }
+  if (!list.length) return;
+  const key = (f) => String(f.name).replace(/\.mp3$/i, '');
+  const names = new Set(list.map(key)), have = new Set(site.map((t) => t.k));
+  let changed = false;
+  list.forEach((f) => { const k = key(f); if (have.has(k)) return; const t = fromSite({ k, title: prettyName(k), bytes: f.size }, site.length); if (t) { site.push(t); changed = true; } });
+  const kept = site.filter((t) => names.has(t.k));
+  if (kept.length !== site.length) { site = kept; changed = true; }
+  if (changed) renderAll();
+}
+async function connectSite() {
+  if (SITE.home) { $('tbGame').href = SITE.home; $('tbGame').hidden = false; }
+  try {
+    IDB = await idbOpen();
+    local = (await idbReq(IDB.transaction('songs').objectStore('songs').getAll())).map(fromLocal).filter(Boolean).sort((a, b) => a.added - b.added);
+  } catch (e) { IDB = null; }
+  if (local.length) renderAll();
+  let ok = false;
+  try {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 12000);
+    const r = await fetch(SITE.manifest, { cache: 'no-cache', signal: ctl.signal }); clearTimeout(timer);
+    if (r.ok) { const m = await r.json(); site = (m && Array.isArray(m.tracks) ? m.tracks : []).map(fromSite).filter(Boolean); ok = true; }
+  } catch (e) { ok = false; }
+  setLib(ok ? 'ready' : local.length ? 'unreachable' : 'offline');
+  if (ok) discover();
+}
+
+/* ---- as an artifact: songs stored with the page ---- */
+function connect() {
+  if (SITE) { connectSite(); return; }
+  const c = window.claude;
+  if (!c || typeof c.use !== 'function') { setLib('offline'); return; }
+  const slow = setTimeout(() => { if (libState === 'connecting') setLib('unreachable'); }, 10000);
+  Promise.all([c.use('db'), c.use('assets')]).then(([db, assets]) => {
+    if (!db) { clearTimeout(slow); setLib('offline'); return; }
+    DB = db; ASSETS = assets || null; COL = db.collection('tracks');
+    COL.onSnapshot((snap) => {
+      user = snap.docs.map((d) => fromDoc(d.id, d.data())).filter(Boolean);
+      if (!snap.metadata || !snap.metadata.fromCache) { clearTimeout(slow); setLib('ready'); } else renderAll();
+    }, () => { clearTimeout(slow); setLib(user.length ? 'unreachable' : 'offline'); });
+    refreshUsage();
+  }, () => { clearTimeout(slow); setLib('offline'); });
+}
+const chain = new Map();
+function write(id, patch) {
+  const next = (chain.get(id) || Promise.resolve()).catch(() => {}).then(() => COL.doc(id).update(patch));
+  chain.set(id, next);
+  next.catch(() => flash('Couldn’t save that change. Try again.'));
+  return next;
+}
+function toggleHot(id) {
+  const t = byId(id); if (!t) return;
+  if (t.kind === 'asset' && COL) { write(id, { hot: !t.hot }); return; }
+  t.hot = !t.hot;
+  if (t.kind === 'site') { if (t.hot) hotSet.add(id); else hotSet.delete(id); try { localStorage.setItem('mechradio.hot', JSON.stringify(Array.from(hotSet))); } catch (e) { /* fine */ } }
+  else if (t.kind === 'local') saveLocal(t);
+  renderList();
+}
+async function removeTrack(id) {
+  const t = byId(id); if (!t) return;
+  if (S.cur === id) { stop(); S.cur = null; loadedId = null; audio.removeAttribute('src'); try { audio.load(); } catch (e) { /* ignore */ } }
+  if (blobs.has(id)) { URL.revokeObjectURL(blobs.get(id)); blobs.delete(id); }
+  if (t.kind === 'temp') { URL.revokeObjectURL(t.src); temp = temp.filter((x) => x !== t); renderAll(); return; }
+  if (t.kind === 'local') {
+    if (t.src) URL.revokeObjectURL(t.src);
+    local = local.filter((x) => x !== t);
+    if (IDB) idbDel(id).catch(() => flash('Couldn’t remove the song from this browser.'));
+    renderAll(); return;
+  }
+  if (t.kind !== 'asset' || !COL) return;
+  try { if (ASSETS) await ASSETS.delete(t.asset); await COL.doc(id).delete(); refreshUsage(); }
+  catch (e) { flash('Couldn’t remove the song. Try again.'); }
+  renderAll();
+}
+
+/* ================= properties dialog ================= */
+let dlgId = null, dlgBack = null;
+STYLES.forEach(([k, , name]) => { const o = el('option', null, name); o.value = k; $('pStyle').appendChild(o); });
+function openProps(id, vals) {
+  const t = byId(id); if (!t || t.kind === 'demo' || t.kind === 'site') return;
+  dlgId = id; dlgBack = document.activeElement;
+  $('pTitle').value = vals ? vals.title : t.title; $('pArtist').value = vals ? vals.artist : t.artist; $('pStyle').value = vals && STY[vals.style] ? vals.style : t.style;
+  $('pInfo').textContent = [t.file || fileName(t), fmtMB(t.bytes), t.kbps ? t.kbps + ' kbps' : '', fmtLen(t.dur), t.kind === 'temp' ? 'not saved' : t.kind === 'local' ? 'kept in this browser only' : (t.added ? 'added ' + new Date(t.added).toLocaleDateString() : '')].filter(Boolean).join(' · ');
+  $('pActions').hidden = false; $('pConfirm').hidden = true; $('modal').hidden = false;
+  if (!vals) $('pTitle').focus();
+}
+function closeProps() { $('modal').hidden = true; dlgId = null; if (dlgBack && dlgBack.focus) { try { dlgBack.focus(); } catch (e) { /* ignore */ } } }
+$('pForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const t = byId(dlgId); if (!t) { closeProps(); return; }
+  const patch = { title: $('pTitle').value.trim().slice(0, 160) || t.title, artist: $('pArtist').value.trim().slice(0, 120), style: STY[$('pStyle').value] ? $('pStyle').value : '' };
+  if (t.kind === 'asset' && COL) write(t.id, patch); else { Object.assign(t, patch); if (t.kind === 'local') saveLocal(t); renderAll(); }
+  closeProps();
+});
+$('pCancel').addEventListener('click', closeProps);
+$('pRemove').addEventListener('click', () => { $('pActions').hidden = true; $('pConfirm').hidden = false; $('pKeep').focus(); });
+$('pKeep').addEventListener('click', () => { $('pActions').hidden = false; $('pConfirm').hidden = true; });
+$('pReally').addEventListener('click', () => { const id = dlgId; closeProps(); removeTrack(id); });
+$('modal').addEventListener('click', (e) => { if (e.target === $('modal')) closeProps(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('modal').hidden) closeProps(); });
+
+/* ================= controls ================= */
+const coarse = window.matchMedia && window.matchMedia('(pointer:coarse)').matches;
+$('rows').addEventListener('click', (e) => {
+  const r = e.target.closest('.row'); if (!r) return;
+  const id = r.dataset.id;
+  if (e.target.closest('.hot')) { toggleHot(id); return; }
+  if (e.target.closest('.more')) { openProps(id); return; }
+  S.sel = id; markRows();
+  if (coarse || e.detail >= 2) { if (id === S.cur && loadedId === id && mode !== 'error') togglePlay(); else startTrack(id); }
+});
+$('rows').addEventListener('keydown', (e) => {
+  const v = viewTracks(); if (!v.length) return;
+  let i = v.findIndex((t) => t.id === S.sel);
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); i = i < 0 ? 0 : Math.max(0, Math.min(v.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    S.sel = v[i].id; markRows(); const row = $('rows').querySelector('.row.sel'); if (row) row.scrollIntoView({ block: 'nearest' });
+  } else if (e.key === 'Enter' && i >= 0) { e.preventDefault(); startTrack(v[i].id); }
+  else if (e.key === ' ') { e.preventDefault(); togglePlay(); }
+});
+$('cols').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b || !SORT_KEYS.includes(b.dataset.k)) return;
+  if (S.sort.key !== b.dataset.k) S.sort = { key: b.dataset.k, dir: 1 };
+  else if (S.sort.dir === 1) S.sort = { key: b.dataset.k, dir: -1 };
+  else S.sort = { key: 'added', dir: 1 };
+  renderList();
+});
+['library', 'hot', 'transfer'].forEach((k) => $('tab-' + k).addEventListener('click', () => { S.tab = k; wentToXfer = false; renderTabs(); renderList(); }));
+$('q').addEventListener('input', () => { S.q = $('q').value; renderList(); });
+[['', 'All']].concat(STYLES.slice(1).map(([k, , name]) => [k, name])).forEach(([k, name]) => { const o = el('option', null, name); o.value = k; $('fStyle').appendChild(o); });
+$('fStyle').addEventListener('change', () => { S.style = STY[$('fStyle').value] ? $('fStyle').value : ''; savePrefs(); renderList(); });
+$('q').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('q').blur(); } });
+$('bFind').addEventListener('click', () => { S.q = $('q').value; if (S.tab === 'transfer') S.tab = 'library'; renderTabs(); renderList(); if (!S.q.trim()) $('q').focus(); });
+const pickFiles = () => { $('pick').value = ''; $('pick').click(); };
+$('bAdd').addEventListener('click', pickFiles); $('bAdd2').addEventListener('click', pickFiles);
+$('pick').addEventListener('change', () => addFiles($('pick').files));
+$('bClear').addEventListener('click', () => { jobs = jobs.filter((j) => j.state === 'active' || j.state === 'queued'); renderJobs(); renderTabs(); });
+$('bPlay').addEventListener('click', togglePlay);
+$('bStop').addEventListener('click', stop);
+$('bNext').addEventListener('click', () => step(1));
+$('bPrev').addEventListener('click', () => { if (loadedId && audio.currentTime > 3) { try { audio.currentTime = 0; } catch (e) { /* ignore */ } renderTime(); } else step(-1); });
+$('bShuf').addEventListener('click', () => { S.shuffle = !S.shuffle; savePrefs(); renderTuner(); });
+$('bRep').addEventListener('click', () => { S.repeat = S.repeat === 'off' ? 'all' : S.repeat === 'all' ? 'one' : 'off'; savePrefs(); renderTuner(); });
+/* volume: some phones only allow the hardware buttons to set it */
+try { audio.volume = 0.5; if (Math.abs(audio.volume - 0.5) > 0.01) $('volWrap').hidden = true; audio.volume = S.vol / 100; } catch (e) { $('volWrap').hidden = true; }
+$('vol').value = String(S.vol);
+$('vol').addEventListener('input', () => { S.vol = Number($('vol').value); try { audio.volume = S.vol / 100; } catch (e) { /* ignore */ } savePrefs(); });
+/* seek on the waveform */
+const fracAt = (e) => { const r = wave.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width))); };
+wave.addEventListener('pointerdown', (e) => { if (!byId(S.cur) || !(curDur() > 0)) return; dragFrac = fracAt(e); try { wave.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ } renderTime(); });
+wave.addEventListener('pointermove', (e) => { if (dragFrac >= 0) { dragFrac = fracAt(e); renderTime(); } });
+const endDrag = (e) => { if (dragFrac < 0) return; const f = e.type === 'pointerup' ? fracAt(e) : dragFrac; dragFrac = -1; seekFrac(f); };
+wave.addEventListener('pointerup', endDrag); wave.addEventListener('pointercancel', endDrag);
+wave.addEventListener('keydown', (e) => { const d = curDur(); if (!(d > 0)) return; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); seekFrac((curPos() + (e.key === 'ArrowRight' ? 5 : -5)) / d); } });
+if (window.ResizeObserver) new ResizeObserver(() => { drawWave(); const t = marqText; marqText = null; setMarquee(t || 'NO SIGNAL'); }).observe(wave);
+/* drop files anywhere on the window */
+let dragDepth = 0;
+const hasFiles = (e) => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', (e) => { if (hasFiles(e)) { dragDepth++; $('drop').hidden = false; e.preventDefault(); } });
+window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) $('drop').hidden = true; });
+window.addEventListener('drop', (e) => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth = 0; $('drop').hidden = true; addFiles(e.dataTransfer.files); });
+
+/* ================= start; keep the view across a new version of the page ================= */
+function start(d) {
+  d = d || {};
+  if (['library', 'hot', 'transfer'].includes(d.tab)) S.tab = d.tab;
+  if (typeof d.q === 'string') { S.q = d.q.slice(0, 200); $('q').value = S.q; }
+  if (typeof d.style === 'string' && STY[d.style]) S.style = d.style;
+  $('fStyle').value = S.style;
+  if (d.sort && (SORT_KEYS.includes(d.sort.key) || d.sort.key === 'added')) S.sort = { key: d.sort.key, dir: d.sort.dir === -1 ? -1 : 1 };
+  if (typeof d.cur === 'string') { S.cur = d.cur; S.sel = d.cur; cueAt = typeof d.at === 'number' && d.at > 0 ? d.at : 0; }
+  if (d.dlg && typeof d.dlg.id === 'string') pendingDlg = { id: d.dlg.id, title: String(d.dlg.title || ''), artist: String(d.dlg.artist || ''), style: String(d.dlg.style || '') };
+  renderAll(); connect();
+}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(() => ({
+  tab: S.tab, q: S.q, style: S.style, sort: S.sort, cur: S.cur, at: curPos(),
+  dlg: dlgId ? { id: dlgId, title: $('pTitle').value, artist: $('pArtist').value, style: $('pStyle').value } : null
+}));
+if (hot && hot.ready) hot.ready(start); else start(hot && hot.data);
+})();
+</script>
+</body>
+</html>
